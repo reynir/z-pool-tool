@@ -80,35 +80,38 @@ module Tenant = struct
     App.create_footer ~app_name:title_text ~fragments () |> Lwt.return
   ;;
 
+  let create_tenant_meta_tags tenant =
+    let image =
+      match Logos.value tenant.logos with
+      | [ im ] | im :: _ ->
+        Some (create_public_url tenant.url (Pool_common.File.externalized_path im))
+      | _ -> None
+    in
+    MetaTags.create
+      ~title:(Title.value tenant.title)
+      ~url:(create_public_url tenant.url "")
+      ?image
+      ~locale:(Language.show tenant.default_language)
+      ?description:(Option.map Description.value tenant.description)
+      ()
+  ;;
+
   let create
         ?active_navigation
+        ?meta_tags
         ({ csrf; language; query_parameters; message; user; notifications; _ } as context)
         Tenant.{ tenant_languages; tenant }
         children
     =
     let title_text = Title.value tenant.title in
     let page_title = title (title_text |> txt) in
-    let meta_tags =
-      let image =
-        match Logos.value tenant.logos with
-        | [ im ] | im :: _ ->
-          Some (create_public_url tenant.url (Pool_common.File.externalized_path im))
-        | _ -> None
-      in
-      MetaTags.create
-        ~title:(Title.value tenant.title)
-        ~url:(create_public_url tenant.url "")
-        ?image
-        ~locale:(Language.show tenant.default_language)
-        ?description:(Option.map Description.value tenant.description)
-        ()
-    in
     let stylesheets =
       (match tenant.styles with
        | Some _ -> [ `GlobalStylesheet; `TenantStylesheet ]
        | None -> [ `GlobalStylesheet ])
       |> CCList.map css_link_tag
     in
+    let meta_tags = CCOption.value meta_tags ~default:(create_tenant_meta_tags tenant) in
     let%lwt head_script, body_script =
       let open Settings.PageScript in
       let%lwt page_scripts = find (Pool_context.on_demand context) in

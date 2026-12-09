@@ -13,6 +13,14 @@ val admin_from_session
   -> Rock.Request.t
   -> (Admin.t, Pool_message.Error.t) Lwt_result.t
 
+val create_tenant_layout_with_meta
+  :  Rock.Request.t
+  -> ?active_navigation:CCString.t
+  -> ?meta_tags:Layout.MetaTags.t
+  -> Pool_context.t
+  -> [< Html_types.div_content_fun > `Div `PCDATA ] Tyxml_html.elt
+  -> ([> Html_types.html ] Tyxml_html.elt, Pool_message.Error.t) Lwt_result.t
+
 val create_tenant_layout
   :  Rock.Request.t
   -> ?active_navigation:CCString.t

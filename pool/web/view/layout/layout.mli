@@ -108,9 +108,31 @@ module Root : sig
     -> [> Html_types.html ] Tyxml_html.elt Lwt.t
 end
 
+module MetaTags : sig
+  type t =
+    { title : string
+    ; description : string option
+    ; image : string option
+    ; url : string
+    ; site_name : string option
+    ; locale : string
+    }
+
+  val create
+    :  title:string
+    -> ?description:string
+    -> ?image:string
+    -> ?site_name:string
+    -> url:string
+    -> locale:string
+    -> unit
+    -> t
+end
+
 module Tenant : sig
   val create
     :  ?active_navigation:string
+    -> ?meta_tags:MetaTags.t
     -> Pool_context.t
     -> Pool_context.Tenant.t
     -> [< Html_types.div_content_fun ] Tyxml_html.elt
