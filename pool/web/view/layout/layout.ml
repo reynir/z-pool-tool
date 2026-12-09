@@ -10,6 +10,36 @@ module Print = Layout_print
 
 let language_attribute lang = Language.show lang |> CCString.lowercase_ascii |> a_lang
 
+module MetaTags = struct
+  type t =
+    { title : string
+    ; description : string option
+    ; image : string option
+    ; url : string
+    ; site_name : string option
+    ; locale : string
+    }
+
+  let to_html t =
+    let og_meta property content =
+      meta ~a:[ a_property property; a_content content ] ()
+    in
+    [ Some (og_meta "og:title" t.title)
+    ; CCOption.map (og_meta "og:description") t.description
+    ; CCOption.map (og_meta "og:image") t.image
+    ; CCOption.map (og_meta "og:site_name") t.site_name
+    ; Some (og_meta "og:url" t.url)
+    ; Some (og_meta "og:locale" t.locale)
+    ; Some (og_meta "og:type" "website")
+    ]
+    |> CCList.filter_map CCFun.id
+  ;;
+
+  let create ~title ?description ?image ?site_name ~url ~locale () =
+    { title; description; image; site_name; url; locale }
+  ;;
+end
+
 module Tenant = struct
   open Pool_context
   open Pool_tenant
@@ -58,6 +88,21 @@ module Tenant = struct
     =
     let title_text = Title.value tenant.title in
     let page_title = title (title_text |> txt) in
+    let meta_tags =
+      let image =
+        match Logos.value tenant.logos with
+        | [ im ] | im :: _ ->
+          Some (create_public_url tenant.url (Pool_common.File.externalized_path im))
+        | _ -> None
+      in
+      MetaTags.create
+        ~title:(Title.value tenant.title)
+        ~url:(create_public_url tenant.url "")
+        ?image
+        ~locale:(Language.show tenant.default_language)
+        ?description:(Option.map Description.value tenant.description)
+        ()
+    in
     let stylesheets =
       (match tenant.styles with
        | Some _ -> [ `GlobalStylesheet; `TenantStylesheet ]
@@ -90,7 +135,11 @@ module Tenant = struct
         |> CCOption.map_or ~default:(assets `RootFavicon) (Icon.value %> File.path)
         |> favicon
       in
-      [ charset; viewport ] @ stylesheets @ [ favicon ] @ head_script
+      [ charset; viewport ]
+      @ stylesheets
+      @ [ favicon ]
+      @ MetaTags.to_html meta_tags
+      @ head_script
     in
     let%lwt navbar_content =
       Navigation.create_main ?active_navigation context tenant_languages
